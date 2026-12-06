@@ -9,16 +9,26 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Версия, которую выкатить, например v1.0.0"
+        description: "Версия, которую выкатить, например v1.0.3"
         type: string
         required: true
-
-concurrency: deploy
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    concurrency: deploy
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ansible
     steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag }}
+
+      - name: Установить коллекцию community.docker
+        run: ansible-galaxy collection install -r requirements.yml
+
       - name: SSH-ключ и ключ сервера
         env:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
@@ -30,15 +40,8 @@ jobs:
           echo "$SSH_PRIVATE_KEY" | ssh-add -
           echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
 
-      - name: Выкатить ${{ inputs.tag }}
+      - name: ansible-playbook ${{ inputs.tag }}
         env:
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           TAG: ${{ inputs.tag }}
-          SERVER: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
-        run: |
-          ssh "$SERVER" bash -se <<EOF
-            cd ~/snippets 
-            git pull -q
-            sed -i '/^APP_TAG=/d' .env
-            echo "APP_TAG=$TAG" >> .env
-            docker compose up -d --pull always --wait --force-recreate
-          EOF
+        run: ansible-playbook site.yml -e "app_tag=$TAG"
