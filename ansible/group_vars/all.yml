@@ -1,0 +1,4 @@
+dockerhub_username: nastya4
+app_tag: v1.0.3
+
+postgres_password: "{{ lookup('env', 'POSTGRES_PASSWORD') | trim }}"

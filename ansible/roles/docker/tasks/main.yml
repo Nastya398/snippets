@@ -1,0 +1,16 @@
+- name: Скачать установщик Docker
+  ansible.builtin.get_url:
+    url: https://get.docker.com
+    dest: /tmp/get-docker.sh
+    mode: "0755"
+
+- name: Поставить Docker
+  ansible.builtin.command: sh /tmp/get-docker.sh
+  args:
+    creates: /usr/bin/docker
+
+- name: Запустить Docker и добавить в автозапуск
+  ansible.builtin.systemd_service:
+    name: docker
+    state: started
+    enabled: true

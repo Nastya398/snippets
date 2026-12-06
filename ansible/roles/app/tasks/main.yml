@@ -1,0 +1,82 @@
+- name: Проверить, что версия и пароль заданы
+  ansible.builtin.assert:
+    that:
+      - app_tag is defined
+      - postgres_password is defined
+      - postgres_password | length > 0
+    fail_msg: "ОШИБКА: Вы не указали app_tag или POSTGRES_PASSWORD!"
+    quiet: true
+
+- name: Создать папку проекта
+  ansible.builtin.file:
+    path: /opt/snippets
+    state: directory
+    mode: "0755"
+
+- name: Создать папку для nginx
+  ansible.builtin.file:
+    path: /opt/snippets/nginx
+    state: directory
+    mode: "0755"
+
+- name: Скопировать docker-compose.yml
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/docker-compose.yml"
+    dest: /opt/snippets/docker-compose.yml
+    mode: "0644"
+
+- name: Скопировать конфиг nginx
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/nginx/site.conf"
+    dest: /opt/snippets/nginx/site.conf
+    mode: "0644"
+
+- name: Создать .env из шаблона
+  ansible.builtin.template:
+    src: env.j2
+    dest: /opt/snippets/.env
+    mode: "0600"
+- name: Запомнить текущую версию (для отката)
+  ansible.builtin.shell: grep '^APP_TAG=' /opt/snippets/.env | cut -d= -f2
+  register: old_version
+  ignore_errors: true
+
+- name: Выкатка новой версии с автооткатом
+  block:
+    - name: Запустить стек (новая версия)
+      community.docker.docker_compose_v2:
+        project_src: /opt/snippets
+        pull: missing
+        wait: true
+        wait_timeout: 120
+
+  rescue:
+    - name: ВЫКАТКА УПАЛА! Откатываемся на {{ old_version.stdout }}
+      ansible.builtin.debug:
+        msg: "Образ {{ app_tag }} не прошел healthcheck. Возвращаем {{ old_version.stdout }}"
+
+    - name: Вернуть старую версию в .env
+      ansible.builtin.lineinfile:
+        path: /opt/snippets/.env
+        regexp: '^APP_TAG='
+        line: "APP_TAG={{ old_version.stdout }}"
+      when: old_version.stdout != ""
+
+    - name: Перезапустить стек со старой версией
+      community.docker.docker_compose_v2:
+        project_src: /opt/snippets
+        pull: missing
+        wait: true
+        wait_timeout: 120
+      when: old_version.stdout != ""
+
+    - name: Провалить джобу, чтобы было видно ошибку
+      ansible.builtin.fail:
+        msg: "Failed. Выполнен откат на {{ old_version.stdout }}"
+
+#- name: Запустить стек
+#  community.docker.docker_compose_v2:
+#    project_src: /opt/snippets
+#    pull: missing
+#    wait: true
+#    wait_timeout: 120
