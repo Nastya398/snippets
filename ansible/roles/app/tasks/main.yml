@@ -41,6 +41,28 @@
     src: env.j2
     dest: /opt/snippets/.env
     mode: "0600"
+- name: Создать папку для дампов
+  ansible.builtin.file:
+    path: /opt/snippets/backups
+    state: directory
+    mode: "0755"
+
+- name: Запущена ли уже база
+  ansible.builtin.command: docker compose ps --status running --quiet db
+  args:
+    chdir: "{{ app_dir }}"
+  register: db_running
+  changed_when: false
+  ignore_errors: true
+
+- name: Дамп базы перед обновлением
+  ansible.builtin.shell: >-
+    docker compose exec -T db
+    pg_dump -U {{ postgres_user }} --clean --if-exists {{ postgres_db }}
+    > backups/before-{{ app_tag }}-{{ ansible_facts['date_time']['iso8601_basic_short'] }}.sql
+  args:
+    chdir: "{{ app_dir }}"
+  when: db_running.stdout | length > 0
 
 - name: Выкатка новой версии с автооткатом
   block:
