@@ -36,6 +36,7 @@
     src: env.j2
     dest: /opt/snippets/.env
     mode: "0600"
+
 - name: Запомнить текущую версию (для отката)
   ansible.builtin.shell: grep '^APP_TAG=' /opt/snippets/.env | cut -d= -f2
   register: old_version
@@ -54,6 +55,12 @@
     - name: ВЫКАТКА УПАЛА! Откатываемся на {{ old_version.stdout }}
       ansible.builtin.debug:
         msg: "Образ {{ app_tag }} не прошел healthcheck. Возвращаем {{ old_version.stdout }}"
+
+    - name: Вернуть оригинальный docker-compose.yml (без db_broken)
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/docker-compose.yml"
+        dest: /opt/snippets/docker-compose.yml
+        mode: "0644"
 
     - name: Вернуть старую версию в .env
       ansible.builtin.lineinfile:
