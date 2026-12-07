@@ -7,6 +7,11 @@
     fail_msg: "ОШИБКА: Вы не указали app_tag или POSTGRES_PASSWORD!"
     quiet: true
 
+- name: Запомнить текущую версию (для отката)
+  ansible.builtin.shell: grep '^APP_TAG=' /opt/snippets/.env | cut -d= -f2
+  register: old_version
+  ignore_errors: true
+
 - name: Создать папку проекта
   ansible.builtin.file:
     path: /opt/snippets
@@ -36,11 +41,6 @@
     src: env.j2
     dest: /opt/snippets/.env
     mode: "0600"
-
-- name: Запомнить текущую версию (для отката)
-  ansible.builtin.shell: grep '^APP_TAG=' /opt/snippets/.env | cut -d= -f2
-  register: old_version
-  ignore_errors: true
 
 - name: Выкатка новой версии с автооткатом
   block:
