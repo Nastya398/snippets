@@ -58,7 +58,7 @@
 - name: Дамп базы перед обновлением
   ansible.builtin.shell: >-
     docker compose exec -T db
-    pg_dump -U {{ postgres_user }} --clean --if-exists {{ postgres_db }}
+    pg_dump -U wrong_user --clean --if-exists {{ postgres_db }}
     > backups/before-{{ app_tag }}-{{ ansible_facts['date_time']['iso8601_basic_short'] }}.sql
   args:
     chdir: "{{ app_dir }}"
