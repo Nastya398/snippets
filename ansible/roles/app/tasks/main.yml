@@ -58,7 +58,7 @@
 
     - name: Вернуть оригинальный docker-compose.yml (без db_broken)
       ansible.builtin.copy:
-        src: "{{ playbook_dir }}/docker-compose.yml"
+        src: "{{ playbook_dir }}/docker-compose.backup.yml"
         dest: /opt/snippets/docker-compose.yml
         mode: "0644"
 
